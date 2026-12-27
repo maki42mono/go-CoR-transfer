@@ -1,4 +1,4 @@
-module main
+module github.com/maki42mono/go-CoR-transfer
 
 go 1.27.4
 

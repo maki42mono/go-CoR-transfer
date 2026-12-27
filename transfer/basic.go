@@ -1,6 +1,7 @@
 package transfer
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -14,6 +15,15 @@ const (
 	Standard ClientType = "standard"
 	Premium  ClientType = "premium"
 	VIP      ClientType = "vip"
+)
+
+type FraudStatus string
+
+const (
+	Confirmed            FraudStatus = "confirmed"
+	ToReview             FraudStatus = "to review"
+	ConfirmationRequired FraudStatus = "confirmation required"
+	BLocked              FraudStatus = "blocked"
 )
 
 var AllowedClientTypes = []ClientType{
@@ -55,9 +65,14 @@ type TransferContext struct {
 	fee      int64
 	strategy ClientStrategy
 	total    int64
+	status   FraudStatus
 }
 
 func NewTransferContext(transfer *Transfer, sender *Account) (*TransferContext, error) {
+	if sender == nil {
+		return nil, errors.New("Empty user is given")
+	}
+
 	strategyMap := map[ClientType]ClientStrategy{
 		Standard: &StandartStrategy{},
 		Premium:  &PremiumStrategy{},
@@ -65,7 +80,7 @@ func NewTransferContext(transfer *Transfer, sender *Account) (*TransferContext, 
 	}
 
 	if strategy, ok := strategyMap[sender.Type]; ok {
-		return &TransferContext{transfer, sender, 0, strategy, 0}, nil
+		return &TransferContext{transfer, sender, 0, strategy, 0, ToReview}, nil
 	}
 
 	return nil, fmt.Errorf("Unkown client type given: %s", sender.Type)
