@@ -12,7 +12,7 @@ type FraudLow struct {
 }
 
 func (f *FraudLow) check(tcx *TransferContext) error {
-	tcx.status = Confirmed
+	tcx.state = &StateConfirmed{tcx}
 	return nil
 }
 
@@ -20,11 +20,11 @@ type FraudMedium struct {
 }
 
 func (f *FraudMedium) check(tcx *TransferContext) error {
-	if tcx.status == Confirmed {
+	if tcx.state.getName() == Confirmed {
 		return nil
 	}
 
-	tcx.status = ConfirmationRequired
+	tcx.state = &StateConfirmaionRequired{tcx}
 	return errors.New("confirmation required")
 }
 
@@ -32,7 +32,7 @@ type FraudHigh struct {
 }
 
 func (f *FraudHigh) check(tcx *TransferContext) error {
-	tcx.status = BLocked
+	tcx.state = &StateBlocked{tcx}
 	return errors.New("suspicious transfer")
 }
 

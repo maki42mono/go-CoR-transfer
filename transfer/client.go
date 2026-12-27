@@ -4,6 +4,20 @@ import (
 	"fmt"
 )
 
+type ClientType string
+
+const (
+	Standard ClientType = "standard"
+	Premium  ClientType = "premium"
+	VIP      ClientType = "vip"
+)
+
+var AllowedClientTypes = []ClientType{
+	Standard,
+	Premium,
+	VIP,
+}
+
 type ClientCheck struct {
 	next TransferHandler
 }

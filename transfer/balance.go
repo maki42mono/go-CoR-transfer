@@ -12,8 +12,8 @@ func (b *BalanceCheck) Check(tcx *TransferContext) error {
 		return fmt.Errorf("Total %s more then balance %s", Convert(total), Convert(tcx.sender.Balance))
 	}
 
-	tcx.total = total
-	tcx.sender.Balance -= total
+	// tcx.total = total
+	// tcx.sender.Balance -= total
 
 	if b.next == nil {
 		return nil

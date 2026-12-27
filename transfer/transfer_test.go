@@ -71,6 +71,7 @@ func TestTransferTwise(t *testing.T) {
 	b1 := a.Balance
 	ctx, _ = transfer.NewTransferContext(t2, a)
 	checks.Check(ctx)
+	ctx.Transfer()
 	if b2 := a.Balance; b1 == b2 {
 		t.Error("Balance didn't changed after several transactions")
 	}
@@ -114,6 +115,13 @@ func TestChain(t *testing.T) {
 	}
 
 	testsSet := []test{
+		{
+			name:            "limit error Premium",
+			sender:          &transfer.Account{"Denis", transfer.Premium, 10},
+			transfer:        &transfer.Transfer{"Alla", 10000},
+			expectedErrMsg:  "Total 100,50 more then balance 0,10",
+			expectedBalance: "0,10",
+		},
 		{
 			name:            "OK",
 			sender:          &transfer.Account{"Denis", transfer.Premium, 1000},
@@ -169,13 +177,6 @@ func TestChain(t *testing.T) {
 			sender:         &transfer.Account{"Denis", transfer.Premium, 5555555555555},
 			transfer:       &transfer.Transfer{"Alla", 20000001},
 			expectedErrMsg: "Limit 200 000,00 exeeded, gived: 200 000,01",
-		},
-		{
-			name:            "limit error Premium",
-			sender:          &transfer.Account{"Denis", transfer.Premium, 10},
-			transfer:        &transfer.Transfer{"Alla", 10000},
-			expectedErrMsg:  "Total 100,50 more then balance 0,10",
-			expectedBalance: "0,10",
 		},
 		{
 			name:            "AI-1",
@@ -293,10 +294,14 @@ func TestChain(t *testing.T) {
 			}
 			if err = chain.Check(tcx); err != nil {
 				gorErrMsg = err.Error()
+			} else {
+				err = tcx.Transfer()
 			}
 			if gorErrMsg != tt.expectedErrMsg {
 				t.Fatalf("Expected an error:\n%s\ngot\n%s", tt.expectedErrMsg, gorErrMsg)
 			}
+
+			// err = tcx.Confirm()
 
 			if got := transfer.Convert(tcx.GetFee()); tt.expectedFee != "" && got != tt.expectedFee {
 				t.Fatalf("Expected fee %s; got %s", tt.expectedFee, got)
@@ -311,5 +316,56 @@ func TestChain(t *testing.T) {
 			}
 		})
 	}
+}
 
+func TestTransfer(t *testing.T) {
+	chain := createFullChain()
+	ctx, err := transfer.NewTransferContext(
+		&transfer.Transfer{"Anna", 3000000},
+		&transfer.Account{"1", transfer.Standard, 4000000},
+	)
+
+	if err != nil {
+		t.Fatal(err.Error())
+	}
+
+	if err = chain.Check(ctx); err.Error() != string(transfer.ConfirmationRequired) {
+		t.Fatal(err.Error())
+	}
+
+	if state := ctx.GetState(); state != transfer.ConfirmationRequired {
+		t.Fatalf("Expected %s, got %s", string(transfer.ConfirmationRequired), string(state))
+	}
+
+	if err = ctx.Transfer(); err.Error() != "Need being confirmed to transfer, got confirmation required" {
+		t.Fatal(err.Error())
+	}
+
+	if err = ctx.Confirm(); err != nil {
+		t.Fatalf("Confirmation failed: %s", err.Error())
+	}
+
+	if err = ctx.Transfer(); err != nil {
+		t.Fatalf("Transfer failed: %s", err.Error())
+	}
+
+	if err = ctx.Transfer(); err.Error() != "Need being confirmed to transfer, got completed" {
+		t.Fatalf("Transfer failed: %s", err.Error())
+	}
+
+	if total := ctx.GetTotal(); total != 3060000 {
+		t.Errorf("Expected total 3060000, got %d", total)
+	}
+
+	if fee := ctx.GetFee(); fee != 60000 {
+		t.Errorf("Expected fee 60000, got %d", fee)
+	}
+
+	if balance := ctx.GetSender().Balance; balance != 940000 {
+		t.Errorf("Expected balance 940000, got %d", balance)
+	}
+
+	if state := ctx.GetState(); state != "completed" {
+		t.Errorf("Expected state completed, got %s", state)
+	}
 }
