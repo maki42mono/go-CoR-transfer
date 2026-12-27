@@ -2,15 +2,18 @@ package transfer_test
 
 import (
 	"fmt"
-	"main/transfer"
 	"math"
 	"testing"
+
+	"github.com/maki42mono/go-CoR-transfer/transfer"
 )
 
 func createFullChain() transfer.TransferHandler {
 	balanceCheck := &transfer.BalanceCheck{}
+	fraudCheck := &transfer.FraudCheck{}
+	fraudCheck.SetNext(balanceCheck)
 	feeCheck := &transfer.FeeCheck{}
-	feeCheck.SetNext(balanceCheck)
+	feeCheck.SetNext(fraudCheck)
 	limitCheck := &transfer.LimitCheck{}
 	limitCheck.SetNext(feeCheck)
 	clientCheck := &transfer.ClientCheck{}
@@ -175,42 +178,41 @@ func TestChain(t *testing.T) {
 			expectedBalance: "0,10",
 		},
 		{
-			name:            "AI",
+			name:            "AI-1",
 			sender:          &transfer.Account{"Denis", transfer.Standard, 1500000},
 			transfer:        &transfer.Transfer{"Alla", 1000000},
 			expectedFee:     "200,00",
 			expectedBalance: "4 800,00",
 		},
 		{
-			name:            "AI",
+			name:            "AI-2",
 			sender:          &transfer.Account{"Denis", transfer.Premium, 1500000},
 			transfer:        &transfer.Transfer{"Alla", 1000000},
 			expectedFee:     "50,00",
 			expectedBalance: "4 950,00",
 		},
 		{
-			name:            "AI",
+			name:            "AI-3",
 			sender:          &transfer.Account{"Denis", transfer.VIP, 1500000},
 			transfer:        &transfer.Transfer{"Alla", 1000000},
 			expectedFee:     "0,00",
 			expectedBalance: "5 000,00",
 		},
 		{
-			name:            "AI",
+			name:            "AI-4",
 			sender:          &transfer.Account{"Denis", transfer.Standard, 1020000},
 			transfer:        &transfer.Transfer{"Alla", 1000000},
 			expectedFee:     "200,00",
 			expectedBalance: "0,00",
 		},
 		{
-			name:            "AI",
-			sender:          &transfer.Account{"Denis", transfer.Standard, 6000000},
-			transfer:        &transfer.Transfer{"Alla", 5000000},
-			expectedFee:     "1 000,00",
-			expectedBalance: "9 000,00",
+			name:           "AI-5",
+			sender:         &transfer.Account{"Denis", transfer.Standard, 6000000},
+			transfer:       &transfer.Transfer{"Alla", 5000000},
+			expectedErrMsg: "suspicious transfer",
 		},
 		{
-			name:            "AI",
+			name:            "AI-6",
 			sender:          &transfer.Account{"Denis", transfer.Premium, 10000},
 			transfer:        &transfer.Transfer{"Alla", 1},
 			expectedFee:     "0,01",
@@ -246,6 +248,36 @@ func TestChain(t *testing.T) {
 			transfer:       &transfer.Transfer{"Alla", 1000000},
 			expectedErrMsg: "Total 10 050,00 more then balance 10 049,99",
 		},
+		{
+			name:            "Standard, 5 000 ₽",
+			sender:          &transfer.Account{"Denis", transfer.Standard, 10000000},
+			transfer:        &transfer.Transfer{"Alla", 500000},
+			expectedBalance: "94 900,00",
+		},
+		{
+			name:            "Premium, 10 000 ₽",
+			sender:          &transfer.Account{"Denis", transfer.Premium, 10000000},
+			transfer:        &transfer.Transfer{"Alla", 1000000},
+			expectedBalance: "89 950,00",
+		},
+		{
+			name:           "VIP, 30 000 ₽",
+			sender:         &transfer.Account{"Denis", transfer.VIP, 10000000},
+			transfer:       &transfer.Transfer{"Alla", 3000000},
+			expectedErrMsg: "confirmation required",
+		},
+		{
+			name:           "VIP, 30 001 ₽",
+			sender:         &transfer.Account{"Denis", transfer.VIP, 10000000},
+			transfer:       &transfer.Transfer{"Alla", 3000001},
+			expectedErrMsg: "suspicious transfer",
+		},
+		{
+			name:           "Standard, Standard, 60 000 ₽",
+			sender:         &transfer.Account{"Denis", transfer.Standard, 10000000},
+			transfer:       &transfer.Transfer{"Alla", 6000000},
+			expectedErrMsg: "Limit 50 000,00 exeeded, gived: 60 000,00",
+		},
 	}
 
 	for _, tt := range testsSet {
@@ -263,19 +295,19 @@ func TestChain(t *testing.T) {
 				gorErrMsg = err.Error()
 			}
 			if gorErrMsg != tt.expectedErrMsg {
-				t.Errorf("Expected an error:\n%s\ngot\n%s", tt.expectedErrMsg, gorErrMsg)
+				t.Fatalf("Expected an error:\n%s\ngot\n%s", tt.expectedErrMsg, gorErrMsg)
 			}
 
 			if got := transfer.Convert(tcx.GetFee()); tt.expectedFee != "" && got != tt.expectedFee {
-				t.Errorf("Expected fee %s; got %s", tt.expectedFee, got)
+				t.Fatalf("Expected fee %s; got %s", tt.expectedFee, got)
 			}
 
 			if got := transfer.Convert(tcx.GetTotal()); tt.expectedTotal != "" && got != tt.expectedTotal {
-				t.Errorf("Expected total %s; got %s", tt.expectedTotal, got)
+				t.Fatalf("Expected total %s; got %s", tt.expectedTotal, got)
 			}
 
 			if got := transfer.Convert(tcx.GetSender().Balance); tt.expectedBalance != "" && got != tt.expectedBalance {
-				t.Errorf("Expected balance %s; got %s", tt.expectedBalance, got)
+				t.Fatalf("Expected balance %s; got %s", tt.expectedBalance, got)
 			}
 		})
 	}
